@@ -44,7 +44,13 @@ RODAR PELA LINHA DE COMANDO
     python pipeline.py "vistoria.pdf" "fotos.zip" "saida.docx" --modelo "Particular"
     (--simular testa sem IA e sem custo; --economico usa fotos menores)
 
-COLOCAR NA NUVEM (próximo passo)
+NA NUVEM (no ar desde 15/12/2026)
+  Endereço: https://dominai-vistorias.streamlit.app  (aberto, sem login)
+  Código: repositório privado github.com/dominaiconstrutora-pixel/vistorias-ia
+  Painel: https://share.streamlit.io (conta GitHub dominaiconstrutora-pixel). Chave da API em
+  Settings > Secrets do app. Qualquer alteração enviada ao GitHub (git push) atualiza o app sozinha.
+
+COMO FOI MONTADO
   Opção simples: Streamlit Community Cloud (gratuito, aceita repositório privado do GitHub).
   Sobe-se esta pasta + ..\modelos + ..\vistorias.jsonl para um repositório PRIVADO, e a chave
   vai em "Secrets" do painel, nunca no repositório.
