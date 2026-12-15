@@ -14,14 +14,36 @@ import pipeline
 st.set_page_config(page_title="Dominai · Vistorias com IA", page_icon="🏠", layout="centered")
 
 # chave da API: secrets.toml (nuvem) ou variável de ambiente (computador)
-try:
-    if "ANTHROPIC_API_KEY" in st.secrets and not os.environ.get("ANTHROPIC_API_KEY"):
-        os.environ["ANTHROPIC_API_KEY"] = st.secrets["ANTHROPIC_API_KEY"]
-except FileNotFoundError:
-    pass
+def _achar_chave(sec):
+    """Procura a chave em qualquer nível dos Secrets (aceita nome em minúsculas ou dentro de uma seção)."""
+    try:
+        itens = dict(sec).items()
+    except Exception:
+        return None
+    for k, v in itens:
+        if str(k).strip().upper() == "ANTHROPIC_API_KEY" and str(v).strip():
+            return str(v).strip()
+        if hasattr(v, "items"):
+            achada = _achar_chave(v)
+            if achada:
+                return achada
+    return None
+
+
+if not os.environ.get("ANTHROPIC_API_KEY"):
+    try:
+        chave = _achar_chave(st.secrets)
+    except Exception:
+        chave = None
+    if chave:
+        os.environ["ANTHROPIC_API_KEY"] = chave
 
 st.title("Dominai · Vistoria com IA")
 st.caption("O texto gerado é um rascunho: revise antes de enviar.")
+if not os.environ.get("ANTHROPIC_API_KEY"):
+    st.warning("Chave da API não configurada: só o modo Simular funciona. "
+               "No painel do Streamlit: Manage app > Settings > Secrets, cole a linha "
+               'ANTHROPIC_API_KEY = "sk-ant-..." e clique em Save.')
 
 pdf = st.file_uploader("1. PDF da vistoria exportado da Hauseful", type=["pdf"])
 zp = st.file_uploader("2. Fotos originais (.zip exportado da Hauseful)", type=["zip"])
