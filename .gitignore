@@ -1,0 +1,9 @@
+# só publica o necessário para o sistema na nuvem
+/*
+!/.gitignore
+!/sistema/
+!/modelos/
+!/vistorias.jsonl
+sistema/.streamlit/secrets.toml
+__pycache__/
+*.pyc

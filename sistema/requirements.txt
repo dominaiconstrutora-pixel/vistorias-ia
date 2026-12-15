@@ -1,0 +1,6 @@
+anthropic>=2.21
+streamlit>=1.40
+pymupdf
+pillow
+numpy
+python-docx

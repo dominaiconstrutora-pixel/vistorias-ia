@@ -1,0 +1,85 @@
+"""Tela web da Dominai — Vistorias com IA.
+
+rodar no computador:  streamlit run app.py
+Sem login: qualquer pessoa com o endereço usa. A chave da API fica em .streamlit/secrets.toml.
+Padrão: Opus 5.5 em lote (marque "Urgente" para o modo imediato).
+"""
+import os, sys, tempfile, threading, time, queue
+import streamlit as st
+
+AQUI = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, AQUI)
+import pipeline
+
+st.set_page_config(page_title="Dominai · Vistorias com IA", page_icon="🏠", layout="centered")
+
+# chave da API: secrets.toml (nuvem) ou variável de ambiente (computador)
+try:
+    if "ANTHROPIC_API_KEY" in st.secrets and not os.environ.get("ANTHROPIC_API_KEY"):
+        os.environ["ANTHROPIC_API_KEY"] = st.secrets["ANTHROPIC_API_KEY"]
+except FileNotFoundError:
+    pass
+
+st.title("Dominai · Vistoria com IA")
+st.caption("O texto gerado é um rascunho: revise antes de enviar.")
+
+pdf = st.file_uploader("1. PDF da vistoria exportado da Hauseful", type=["pdf"])
+zp = st.file_uploader("2. Fotos originais (.zip exportado da Hauseful)", type=["zip"])
+modelos = pipeline.modelos_disponiveis()
+modelo = st.selectbox("3. Modelo da administradora", modelos,
+                      index=modelos.index("Particular") if "Particular" in modelos else 0)
+ia = st.radio("Modelo do Claude", ["Opus 5.5 (recomendado, mais detalhista)", "Sonnet 5.5 (metade do preço, deixa passar avarias)"])
+urgente = st.checkbox("Urgente (pronto em ~5 min, custa o dobro)",
+                      help="Sem marcar, vai em lote: 50% mais barato, normalmente pronto em minutos, podendo levar até algumas horas. Mantenha esta página aberta.")
+c1, c2 = st.columns(2)
+economico = c1.checkbox("Modo econômico (fotos menores)", help="≈35% mais barato, mas pode perder trincas finas.")
+simular = c2.checkbox("Simular (sem IA, para teste)")
+
+if st.button("Gerar vistoria", type="primary", disabled=not (pdf and (zp or simular))):
+    tmp = tempfile.mkdtemp(prefix="vistoria_")
+    caminho_pdf = os.path.join(tmp, "vistoria.pdf")
+    open(caminho_pdf, "wb").write(pdf.getbuffer())
+    caminho_zip = None
+    if zp:
+        caminho_zip = os.path.join(tmp, "fotos.zip")
+        open(caminho_zip, "wb").write(zp.getbuffer())
+    saida = os.path.join(tmp, "vistoria.docx")
+
+    msgs, resultado = queue.Queue(), {}
+    def rodar():
+        try:
+            resultado["r"] = pipeline.gerar_vistoria(caminho_pdf, caminho_zip, saida, modelo,
+                                                     simular=simular, economico=economico, progresso=msgs.put,
+                                                     lote=not urgente,
+                                                     modelo_ia="claude-sonnet-5-5" if ia.startswith("Sonnet") else "claude-opus-5-5")
+        except Exception as e:  # mostra o erro na tela em vez de derrubar o app
+            resultado["erro"] = f"{type(e).__name__}: {e}"
+    t = threading.Thread(target=rodar); t.start()
+    with st.status("Gerando… (pode levar alguns minutos)", expanded=True) as status:
+        while t.is_alive() or not msgs.empty():
+            try:
+                st.write(msgs.get(timeout=0.5))
+            except queue.Empty:
+                pass
+        if "erro" in resultado:
+            status.update(label="Erro", state="error")
+        else:
+            status.update(label="Concluído", state="complete", expanded=False)
+
+    if "erro" in resultado:
+        st.error(resultado["erro"])
+    else:
+        r = resultado["r"]
+        st.session_state["ultimo"] = r
+        st.session_state["ultimo_bytes"] = open(r["saida"], "rb").read()
+
+r = st.session_state.get("ultimo")
+if r:
+    st.success(f"Vistoria {r['codigo']} gerada: {r['ambientes']} ambientes. Custo aproximado US$ {r['custo_usd']:.2f}.")
+    st.download_button("Baixar Word", st.session_state["ultimo_bytes"],
+                       file_name=f"{r['codigo'] or 'vistoria'} - rascunho IA.docx",
+                       mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document")
+    if r["conferir"]:
+        st.subheader("Pontos para o revisor conferir")
+        for c in r["conferir"]:
+            st.markdown(f"- {c}")

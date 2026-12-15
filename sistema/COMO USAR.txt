@@ -1,0 +1,53 @@
+DOMINAI · VISTORIAS COM IA — COMO USAR
+=======================================
+
+O QUE O SISTEMA FAZ
+  1. Lê o PDF da vistoria exportado da Hauseful (ambientes, posições, cabeçalho, aspectos gerais).
+  2. Lê o .zip de fotos originais da Hauseful e associa cada foto à sua posição
+     (comparando com as miniaturas do PDF; no teste 523058: 914 de 915 fotos, semelhança 0,99).
+  3. Envia ao Claude as fotos de cada ambiente, junto com exemplos reais da base da Dominai
+     (vistorias.jsonl), e recebe o texto de cada posição no padrão Dominai.
+  4. Monta o Word no modelo da administradora (pasta ..\modelos) e lista os pontos [CONFERIR].
+  O resultado é um RASCUNHO: o vistoriador revisa antes de enviar.
+
+ARQUIVOS
+  app.py              tela web aberta, sem login (envio do PDF e do .zip, download do Word)
+  pipeline.py         o fluxo completo; também roda pela linha de comando
+  hauseful.py         leitura do PDF/.zip da Hauseful e associação das fotos
+  descrever.py        instruções de redação e chamada ao Claude (modelo claude-opus-5-5)
+  gerar_word.py       preenche o modelo Word da administradora
+  secrets.exemplo.toml  modelo do arquivo da chave da API
+  .streamlit\secrets.toml  chave da API (NÃO compartilhar)
+
+ANTES DE USAR DE VERDADE: CHAVE DA API DO CLAUDE
+  A assinatura do Claude (claude.ai) não serve para o sistema. É preciso uma conta da API:
+  1. Entre em https://console.anthropic.com, crie a conta da Dominai e coloque crédito (cartão).
+  2. Em "API Keys", crie uma chave.
+  3. Abra .streamlit\secrets.toml e coloque a chave em ANTHROPIC_API_KEY.
+  4. No console, em Billing, defina um limite mensal de gasto (o sistema não tem login).
+
+CONFIGURAÇÃO PADRÃO: Claude Opus 5.5, em lote (50% mais barato), raciocínio médio.
+  Marcar "Urgente" usa o modo imediato (pronto em ~5 min, custa o dobro).
+
+CUSTO MEDIDO (Opus em lote ≈ US$ 0,0032 por foto)
+  350 fotos ≈ US$ 1,12 (≈ R$ 6) · 600 fotos ≈ US$ 1,92 (≈ R$ 11) · 900 fotos ≈ US$ 2,88 (≈ R$ 16)
+  Urgente ≈ US$ 0,0062 por foto. Sonnet em lote ≈ US$ 0,0014 por foto (deixa passar avarias).
+  Modo econômico (fotos a 1024 px): cerca de 35% menos, mas pode perder trincas finas.
+  O custo real de cada vistoria aparece na tela ao final e fica no .json salvo ao lado do Word.
+
+RODAR NO COMPUTADOR
+  Na pasta sistema:
+    python -m streamlit run app.py
+  Abre em http://localhost:8501. Na mesma rede, os outros computadores acessam pelo IP desta máquina.
+
+RODAR PELA LINHA DE COMANDO
+    python pipeline.py "vistoria.pdf" "fotos.zip" "saida.docx" --modelo "Particular"
+    (--simular testa sem IA e sem custo; --economico usa fotos menores)
+
+COLOCAR NA NUVEM (próximo passo)
+  Opção simples: Streamlit Community Cloud (gratuito, aceita repositório privado do GitHub).
+  Sobe-se esta pasta + ..\modelos + ..\vistorias.jsonl para um repositório PRIVADO, e a chave
+  vai em "Secrets" do painel, nunca no repositório.
+  Sem login, qualquer pessoa com o endereço pode usar e gerar custo: não divulgue o link
+  fora da equipe e mantenha o limite mensal no console da Anthropic.
+  A base e os modelos já estão sem nomes, CPFs, telefones e links (LGPD).
