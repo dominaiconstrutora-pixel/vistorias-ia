@@ -49,6 +49,9 @@ NA NUVEM (no ar desde 15/12/2026)
   Código: repositório privado github.com/dominaiconstrutora-pixel/vistorias-ia
   Painel: https://share.streamlit.io (conta GitHub dominaiconstrutora-pixel). Chave da API em
   Settings > Secrets do app. Qualquer alteração enviada ao GitHub (git push) atualiza o app sozinha.
+  Se aparecer "Oh no. Error running app": no próprio endereço, clique em Manage app (canto inferior
+  direito) > ⋮ > Reboot app > Reboot. Volta em ~1 minuto. Acontece se o servidor gratuito ficar sem
+  memória ou parado; os dados não se perdem (só a vistoria que estava sendo gerada naquela hora).
 
 COMO FOI MONTADO
   Opção simples: Streamlit Community Cloud (gratuito, aceita repositório privado do GitHub).
