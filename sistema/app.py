@@ -4,7 +4,7 @@ rodar no computador:  streamlit run app.py
 Sem login: qualquer pessoa com o endereço usa. A chave da API fica em .streamlit/secrets.toml.
 Padrão: Opus 5.5 em lote (marque "Urgente" para o modo imediato).
 """
-import os, sys, tempfile, threading, time, queue
+import gc, os, shutil, sys, tempfile, threading, time, queue
 import streamlit as st
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
@@ -60,11 +60,13 @@ simular = c2.checkbox("Simular (sem IA, para teste)")
 if st.button("Gerar vistoria", type="primary", disabled=not (pdf and (zp or simular))):
     tmp = tempfile.mkdtemp(prefix="vistoria_")
     caminho_pdf = os.path.join(tmp, "vistoria.pdf")
-    open(caminho_pdf, "wb").write(pdf.getbuffer())
+    with open(caminho_pdf, "wb") as f:
+        f.write(pdf.getbuffer())
     caminho_zip = None
     if zp:
         caminho_zip = os.path.join(tmp, "fotos.zip")
-        open(caminho_zip, "wb").write(zp.getbuffer())
+        with open(caminho_zip, "wb") as f:
+            f.write(zp.getbuffer())
     saida = os.path.join(tmp, "vistoria.docx")
 
     msgs, resultado = queue.Queue(), {}
@@ -88,12 +90,19 @@ if st.button("Gerar vistoria", type="primary", disabled=not (pdf and (zp or simu
         else:
             status.update(label="Concluído", state="complete", expanded=False)
 
-    if "erro" in resultado:
-        st.error(resultado["erro"])
-    else:
-        r = resultado["r"]
-        st.session_state["ultimo"] = r
-        st.session_state["ultimo_bytes"] = open(r["saida"], "rb").read()
+    try:
+        if "erro" in resultado:
+            st.error(resultado["erro"])
+        else:
+            r = resultado["r"]
+            st.session_state["ultimo"] = r
+            with open(r["saida"], "rb") as f:
+                st.session_state["ultimo_bytes"] = f.read()
+    finally:
+        # apaga PDF, zip e Word temporários (na nuvem o espaço e a memória são limitados)
+        shutil.rmtree(tmp, ignore_errors=True)
+        resultado.clear()
+        gc.collect()
 
 r = st.session_state.get("ultimo")
 if r:

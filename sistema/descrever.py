@@ -3,7 +3,7 @@
 Uma chamada por ambiente (ou mais, se o ambiente tiver mais de ~90 fotos).
 Exemplos reais da base (vistorias.jsonl) do mesmo tipo de ambiente entram como referência de estilo.
 """
-import base64, io, json, os, re, unicodedata
+import base64, gc, io, json, os, re, unicodedata
 from PIL import Image, ImageOps
 import anthropic
 
@@ -109,7 +109,11 @@ def tokens_estimados(ambientes, lado_max=1280):
     for a in ambientes:
         for fotos in a["posicoes"].values():
             for f in fotos:
-                w, h = (Image.open(f["original"]).size if f.get("original") else f["miniatura"].size)
+                if f.get("original"):
+                    with Image.open(f["original"]) as im:
+                        w, h = im.size
+                else:
+                    w, h = f["miniatura"].size
                 k = min(1.0, lado_max / max(w, h))
                 total += int(w * k * h * k / 750)
     return total
@@ -183,30 +187,36 @@ def descrever_ambiente(cliente, amb, tipo_vistoria, lado_max=1280, contexto=""):
     return _juntar(amb, respostas)
 
 
-LIMITE_LOTE_BYTES = 200 * 1024 * 1024   # a API aceita até 256 MB por lote
+LIMITE_LOTE_BYTES = 20 * 1024 * 1024   # lotes pequenos para economizar memória (a API aceita até 256 MB)
 
 
 def descrever_lote(cliente, ambientes, tipo_vistoria, lado_max=1280, contexto="", progresso=print, intervalo=30):
     """modo lote (Batch API, 50% mais barato): envia tudo de uma vez e espera o resultado"""
     from anthropic.types.message_create_params import MessageCreateParamsNonStreaming
     from anthropic.types.messages.batch_create_params import Request
-    pedidos = []   # (custom_id, indice_ambiente, params, tamanho)
+    # monta e envia aos poucos: cada lote vai embora assim que passa de LIMITE_LOTE_BYTES,
+    # para nunca ter todas as fotos na memória ao mesmo tempo (a nuvem gratuita tem pouca RAM)
+    pedidos, ids, atual, tam = [], [], [], 0   # pedidos: (custom_id, indice_ambiente)
+
+    def enviar():
+        nonlocal atual, tam
+        if atual:
+            b = cliente.messages.batches.create(requests=[
+                Request(custom_id=cid, params=MessageCreateParamsNonStreaming(**params)) for cid, params in atual])
+            ids.append(b.id)
+            atual, tam = [], 0
+            gc.collect()
+
     for i, amb in enumerate(ambientes):
         for k, conteudo in enumerate(_conteudos(amb, tipo_vistoria, lado_max, contexto)):
             params = _params(conteudo)
-            pedidos.append((f"a{i:02d}-p{k}", i, params, len(json.dumps(params))))
-    lotes, atual, tam = [], [], 0
-    for ped in pedidos:
-        if atual and tam + ped[3] > LIMITE_LOTE_BYTES:
-            lotes.append(atual); atual, tam = [], 0
-        atual.append(ped); tam += ped[3]
-    lotes.append(atual)
-
-    ids = []
-    for lote in lotes:
-        b = cliente.messages.batches.create(requests=[
-            Request(custom_id=cid, params=MessageCreateParamsNonStreaming(**params)) for cid, _, params, _ in lote])
-        ids.append(b.id)
+            t = sum(len(b.get("source", {}).get("data", "")) for b in conteudo) + 20000
+            if atual and tam + t > LIMITE_LOTE_BYTES:
+                enviar()
+            cid = f"a{i:02d}-p{k}"
+            atual.append((cid, params)); tam += t
+            pedidos.append((cid, i))
+    enviar()
     progresso(f"Enviado em lote ({len(pedidos)} pedidos, {len(ids)} lote(s): {', '.join(ids)}). "
               "Normalmente fica pronto em minutos; pode levar até 24 h.")
 
@@ -235,7 +245,7 @@ def descrever_lote(cliente, ambientes, tipo_vistoria, lado_max=1280, contexto=""
 
     saida = []
     for i, amb in enumerate(ambientes):
-        respostas = [por_id[cid] for cid, j, _, _ in pedidos if j == i]
+        respostas = [por_id[cid] for cid, j in pedidos if j == i]
         saida.append(_juntar(amb, respostas))
     return saida
 
