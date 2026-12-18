@@ -1,0 +1,13 @@
+# REGRAS DE PADRONIZAÇÃO DO LAUDO (Dominai)
+# O sistema lê este arquivo em toda vistoria. Linhas começando com # são comentários e não contam.
+# Depois de alterar, a nuvem só muda quando o arquivo for enviado ao GitHub (o Claude faz isso).
+
+[REDAÇÃO]
+# Regras para a IA seguir ao escrever. Uma por linha, começando com "-".
+# Têm prioridade sobre os exemplos da base. Exemplo:
+# - Escreva "ponto de tomada" e nunca só "tomada".
+
+[TROCAS]
+# Trocas automáticas, feitas depois que a IA escreve (palavra inteira, sem diferenciar maiúscula).
+# Formato:  de => para    Exemplo:
+# avarias aparentes => avarias

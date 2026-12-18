@@ -38,6 +38,35 @@ Como ler as fotos:
 
 Responda somente no formato JSON pedido: uma entrada por posição recebida (exceto "Geral"), na ordem recebida."""
 
+ARQ_REGRAS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "REGRAS DA DOMINAI.txt")
+
+
+def ler_regras(caminho=ARQ_REGRAS):
+    """lê REGRAS DA DOMINAI.txt: ([regras de redação], [(de, para)])"""
+    redacao, trocas, secao = [], [], None
+    if not os.path.exists(caminho):
+        return redacao, trocas
+    for linha in open(caminho, encoding="utf-8"):
+        l = linha.strip()
+        if not l or l.startswith("#"):
+            continue
+        if l.startswith("[") and l.endswith("]"):
+            secao = _sem_acento(l[1:-1])
+        elif secao == "redacao":
+            redacao.append(l.lstrip("-• ").strip())
+        elif secao == "trocas" and "=>" in l:
+            de, para = (x.strip() for x in l.split("=>", 1))
+            if de:
+                trocas.append((de, para))
+    return redacao, trocas
+
+
+def aplicar_trocas(texto, trocas):
+    for de, para in trocas:
+        texto = re.sub(r"(?<!\w)" + re.escape(de) + r"(?!\w)", para, texto, flags=re.IGNORECASE)
+    return re.sub(r"  +", " ", texto).strip()
+
+
 ESQUEMA = {
     "type": "object",
     "properties": {
@@ -147,13 +176,22 @@ def _conteudos(amb, tipo_vistoria, lado_max, contexto):
     return saida
 
 
+def sistema_completo():
+    """instruções fixas + regras de padronização do arquivo REGRAS DA DOMINAI.txt"""
+    redacao, _ = ler_regras()
+    if not redacao:
+        return SISTEMA
+    return (SISTEMA + "\n\nRegras de padronização da Dominai (obrigatórias; valem acima dos exemplos e das regras anteriores):\n"
+            + "\n".join(f"- {r}" for r in redacao))
+
+
 def _params(conteudo):
     """parâmetros comuns ao modo imediato e ao lote"""
     return dict(
         model=MODELO,
         max_tokens=32000,
         output_config={"effort": ESFORCO, "format": {"type": "json_schema", "schema": ESQUEMA}},
-        system=[{"type": "text", "text": SISTEMA, "cache_control": {"type": "ephemeral"}}],
+        system=[{"type": "text", "text": sistema_completo(), "cache_control": {"type": "ephemeral"}}],
         messages=[{"role": "user", "content": conteudo}],
     )
 
@@ -161,6 +199,7 @@ def _params(conteudo):
 def _juntar(amb, respostas):
     """junta as respostas (uma por parte) no formato do Word"""
     textos, obs, uso = {}, [], {"entrada": 0, "saida": 0}
+    _, trocas = ler_regras()
     for resp in respostas:
         if resp.stop_reason == "refusal":
             raise RuntimeError(f"O modelo recusou o ambiente {amb['nome']}.")
@@ -173,7 +212,7 @@ def _juntar(amb, respostas):
         uso["entrada"] += resp.usage.input_tokens + (resp.usage.cache_read_input_tokens or 0) + (resp.usage.cache_creation_input_tokens or 0)
         uso["saida"] += resp.usage.output_tokens
     ordem = [p for p in amb["posicoes"] if p != "Geral"]
-    return [{"posicao": p, "texto": textos.get(p, "[CONFERIR: posição não descrita]")} for p in ordem], obs, uso
+    return [{"posicao": p, "texto": aplicar_trocas(textos.get(p, "[CONFERIR: posição não descrita]"), trocas)} for p in ordem], obs, uso
 
 
 def descrever_ambiente(cliente, amb, tipo_vistoria, lado_max=1280, contexto=""):
