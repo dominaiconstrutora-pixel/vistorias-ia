@@ -7,7 +7,7 @@ import base64, gc, io, json, os, re, unicodedata
 from PIL import Image, ImageOps
 import anthropic
 
-MODELO = "claude-opus-5-5"   # trocado pelo pipeline conforme a escolha
+MODELO = "claude-opus-5-5"   # padrão; cada vistoria passa o seu modelo (nada compartilhado entre usuários)
 PRECOS = {"claude-opus-5-5": (4.00, 20.00), "claude-sonnet-5-5": (2.00, 10.00)}   # US$/milhão (entrada, saída)
 ESFORCO = "medium"   # raciocínio: low | medium | high
 MAX_FOTOS_CHAMADA = 90
@@ -185,10 +185,10 @@ def sistema_completo():
             + "\n".join(f"- {r}" for r in redacao))
 
 
-def _params(conteudo):
+def _params(conteudo, modelo=MODELO):
     """parâmetros comuns ao modo imediato e ao lote"""
     return dict(
-        model=MODELO,
+        model=modelo,
         max_tokens=32000,
         output_config={"effort": ESFORCO, "format": {"type": "json_schema", "schema": ESQUEMA}},
         system=[{"type": "text", "text": sistema_completo(), "cache_control": {"type": "ephemeral"}}],
@@ -215,12 +215,12 @@ def _juntar(amb, respostas):
     return [{"posicao": p, "texto": aplicar_trocas(textos.get(p, "[CONFERIR: posição não descrita]"), trocas)} for p in ordem], obs, uso
 
 
-def descrever_ambiente(cliente, amb, tipo_vistoria, lado_max=1280, contexto=""):
+def descrever_ambiente(cliente, amb, tipo_vistoria, lado_max=1280, contexto="", modelo=MODELO):
     """modo imediato (preço cheio): uma chamada por parte, com fallback em caso de recusa"""
     respostas = []
     for conteudo in _conteudos(amb, tipo_vistoria, lado_max, contexto):
         with cliente.beta.messages.stream(
-            betas=["server-side-fallback-2026-07-01"], fallbacks="default", **_params(conteudo)
+            betas=["server-side-fallback-2026-07-01"], fallbacks="default", **_params(conteudo, modelo)
         ) as stream:
             respostas.append(stream.get_final_message())
     return _juntar(amb, respostas)
@@ -229,7 +229,7 @@ def descrever_ambiente(cliente, amb, tipo_vistoria, lado_max=1280, contexto=""):
 LIMITE_LOTE_BYTES = 20 * 1024 * 1024   # lotes pequenos para economizar memória (a API aceita até 256 MB)
 
 
-def descrever_lote(cliente, ambientes, tipo_vistoria, lado_max=1280, contexto="", progresso=print, intervalo=30):
+def descrever_lote(cliente, ambientes, tipo_vistoria, lado_max=1280, contexto="", progresso=print, intervalo=30, modelo=MODELO):
     """modo lote (Batch API, 50% mais barato): envia tudo de uma vez e espera o resultado"""
     from anthropic.types.message_create_params import MessageCreateParamsNonStreaming
     from anthropic.types.messages.batch_create_params import Request
@@ -248,7 +248,7 @@ def descrever_lote(cliente, ambientes, tipo_vistoria, lado_max=1280, contexto=""
 
     for i, amb in enumerate(ambientes):
         for k, conteudo in enumerate(_conteudos(amb, tipo_vistoria, lado_max, contexto)):
-            params = _params(conteudo)
+            params = _params(conteudo, modelo)
             t = sum(len(b.get("source", {}).get("data", "")) for b in conteudo) + 20000
             if atual and tam + t > LIMITE_LOTE_BYTES:
                 enviar()

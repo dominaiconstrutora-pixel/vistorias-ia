@@ -65,7 +65,6 @@ def montar_dados(cab, ambientes_desc):
 def gerar_vistoria(pdf, zip_fotos, saida_docx, modelo="Particular", simular=False, economico=False,
                    progresso=print, paralelo=3, lote=True, modelo_ia="claude-opus-5-5"):
     lado = 1024 if economico else 1280
-    descrever.MODELO = modelo_ia
     PRECO_ENTRADA, PRECO_SAIDA = descrever.PRECOS[modelo_ia]
     progresso("Lendo o PDF da Hauseful…")
     cab, ambientes = hauseful.ler_pdf(pdf)
@@ -89,12 +88,12 @@ def gerar_vistoria(pdf, zip_fotos, saida_docx, modelo="Particular", simular=Fals
             fn = descrever.descrever_ambiente
 
         if cliente and lote:
-            resultados = descrever.descrever_lote(cliente, ambientes, tipo, lado, ctx, progresso)
+            resultados = descrever.descrever_lote(cliente, ambientes, tipo, lado, ctx, progresso, modelo=modelo_ia)
         else:
             resultados = [None] * len(ambientes)
             def tarefa(i):
                 a = ambientes[i]
-                resultados[i] = fn(cliente, a, tipo, lado, ctx) if cliente else fn(a)
+                resultados[i] = fn(cliente, a, tipo, lado, ctx, modelo=modelo_ia) if cliente else fn(a)
                 progresso(f"✔ {a['nome']} descrito.")
             with ThreadPoolExecutor(max_workers=paralelo) as ex:
                 list(ex.map(tarefa, range(len(ambientes))))
