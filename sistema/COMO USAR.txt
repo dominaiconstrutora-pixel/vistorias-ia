@@ -44,8 +44,17 @@ RODAR PELA LINHA DE COMANDO
     python pipeline.py "vistoria.pdf" "fotos.zip" "saida.docx" --modelo "Particular"
     (--simular testa sem IA e sem custo; --economico usa fotos menores)
 
-NA NUVEM (no ar desde 15/12/2026)
-  Endereço: https://dominai-vistorias.streamlit.app  (aberto, sem login)
+NA NUVEM - PRINCIPAL: HUGGING FACE (desde 21/12/2026)
+  Endereço: https://dominai-vistorias.hf.space  (aberto, sem login)
+  Space protegido "Dominai/vistorias" (código e base escondidos; só o app é público), plano PRO US$ 9/mês,
+  CPU Basic com 16 GB de memória. Dorme após ~48 h sem uso; ao abrir, acorda em ~1 minuto.
+  Painel: https://huggingface.co/spaces/Dominai/vistorias (conta Dominai). Chave da API em
+  Settings > Variables and secrets > ANTHROPIC_API_KEY. Para reiniciar: Settings > Restart Space.
+  Atualizar o código: o GitHub NÃO atualiza este Space sozinho. É preciso enviar ao Space com uma chave
+  de escrita do Hugging Face (Settings > Access Tokens, tipo Write) — o Claude prepara o envio.
+
+NA NUVEM - RESERVA: STREAMLIT (desde 15/12/2026)
+  Endereço: https://dominai-vistorias.streamlit.app  (aberto, sem login; gratuito, cai com zip grande)
   Código: repositório privado github.com/dominaiconstrutora-pixel/vistorias-ia
   Painel: https://share.streamlit.io (conta GitHub dominaiconstrutora-pixel). Chave da API em
   Settings > Secrets do app. Qualquer alteração enviada ao GitHub (git push) atualiza o app sozinha.
