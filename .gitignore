@@ -1,6 +1,9 @@
 # só publica o necessário para o sistema na nuvem
 /*
 !/.gitignore
+!/.dockerignore
+!/Dockerfile
+!/README.md
 !/sistema/
 !/modelos/
 !/vistorias.jsonl
