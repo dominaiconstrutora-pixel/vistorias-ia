@@ -8,7 +8,7 @@ uso:
 --imediato  sem lote: pronto em ~5 min, preço cheio (o padrão é lote, 50% mais barato)
 Precisa de ANTHROPIC_API_KEY no ambiente (ou login com `ant auth login`).
 """
-import argparse, json, os, re, sys, tempfile
+import argparse, json, os, re, sys, tempfile, zipfile
 from concurrent.futures import ThreadPoolExecutor
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
@@ -66,6 +66,10 @@ def gerar_vistoria(pdf, zip_fotos, saida_docx, modelo="Particular", simular=Fals
                    progresso=print, paralelo=3, lote=True, modelo_ia="claude-opus-5-5"):
     lado = 1024 if economico else 1280
     PRECO_ENTRADA, PRECO_SAIDA = descrever.PRECOS[modelo_ia]
+    # confere o modelo antes de gastar com a IA
+    caminho_modelo = os.path.join(PASTA_MODELOS, f"modelo - {modelo}.docx")
+    if not zipfile.is_zipfile(caminho_modelo):
+        raise RuntimeError(f"O modelo Word '{modelo}' não abre neste servidor. Nada foi enviado à IA nem cobrado.")
     progresso("Lendo o PDF da Hauseful…")
     cab, ambientes = hauseful.ler_pdf(pdf)
     progresso(f"{len(ambientes)} ambientes encontrados. Associando as fotos originais…")
@@ -105,7 +109,6 @@ def gerar_vistoria(pdf, zip_fotos, saida_docx, modelo="Particular", simular=Fals
         uso["entrada"] += u["entrada"]; uso["saida"] += u["saida"]
 
     dados = montar_dados(cab, amb_desc)
-    caminho_modelo = os.path.join(PASTA_MODELOS, f"modelo - {modelo}.docx")
     progresso(f"Gerando o Word no modelo {modelo}…")
     gerar_word.gerar(caminho_modelo, dados, saida_docx)
     with open(os.path.splitext(saida_docx)[0] + ".json", "w", encoding="utf-8") as f:

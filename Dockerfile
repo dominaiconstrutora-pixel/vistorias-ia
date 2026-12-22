@@ -10,6 +10,8 @@ COPY --chown=user sistema/requirements.txt sistema/requirements.txt
 RUN pip install --no-cache-dir --user -r sistema/requirements.txt
 
 COPY --chown=user . .
+# recria os .docx a partir do texto e para a montagem se algum modelo não abrir
+RUN python sistema/modelos_texto.py restaurar modelos_texto modelos
 WORKDIR /home/user/app/sistema
 
 EXPOSE 8501
