@@ -4,7 +4,7 @@ rodar no computador:  streamlit run app.py
 Sem login: qualquer pessoa com o endereço usa. A chave da API fica em .streamlit/secrets.toml.
 Padrão: Opus 5.5 em lote (marque "Urgente" para o modo imediato).
 """
-import gc, os, shutil, sys, tempfile, threading, time, queue
+import gc, os, re, shutil, sys, tempfile, threading, time, queue
 import streamlit as st
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
@@ -38,12 +38,36 @@ if not os.environ.get("ANTHROPIC_API_KEY"):
     if chave:
         os.environ["ANTHROPIC_API_KEY"] = chave
 
+# aproveita só a chave, mesmo que tenham colado a linha inteira ou com aspas
+_achado = re.search(r"sk-ant-[\w-]+", os.environ.get("ANTHROPIC_API_KEY", ""))
+if _achado:
+    os.environ["ANTHROPIC_API_KEY"] = _achado.group(0)
+
+
+@st.cache_data(ttl=600, show_spinner=False)
+def _problema_da_chave(chave):
+    """'' se a Anthropic aceita a chave; senão, o motivo. Consulta gratuita (lista de modelos); nunca mostra a chave."""
+    if chave.startswith("hf_"):
+        return "foi salva a chave do Hugging Face (hf_...) no lugar da chave do Claude (sk-ant-...)"
+    if not chave.startswith("sk-ant-"):
+        return "o valor salvo não é uma chave do Claude (ela começa com sk-ant-)"
+    import anthropic
+    try:
+        anthropic.Anthropic(api_key=chave, max_retries=1, timeout=15).models.list(limit=1)
+    except anthropic.AuthenticationError:
+        return "a Anthropic recusou a chave (incompleta, apagada ou desativada)"
+    except Exception:
+        return ""   # falha de rede ou outra: não bloqueia, o erro real aparece ao gerar
+    return ""
+
 st.title("Dominai · Vistoria com IA")
 st.caption("O texto gerado é um rascunho: revise antes de enviar.")
-if not os.environ.get("ANTHROPIC_API_KEY"):
-    st.warning("Chave da API não configurada: só o modo Simular funciona. "
-               "No painel do Streamlit: Manage app > Settings > Secrets, cole a linha "
-               'ANTHROPIC_API_KEY = "sk-ant-..." e clique em Save.')
+_chave = os.environ.get("ANTHROPIC_API_KEY", "").strip()
+problema = _problema_da_chave(_chave) if _chave else "nenhuma chave foi salva"
+if problema:
+    st.error(f"Chave da API com problema: {problema}. Só o modo Simular funciona. "
+             "Corrija o segredo ANTHROPIC_API_KEY nas configurações do app (Hugging Face: Settings > "
+             "Variables and secrets > Replace) e recarregue a página.")
 
 pdf = st.file_uploader("1. PDF da vistoria exportado da Hauseful", type=["pdf"])
 zp = st.file_uploader("2. Fotos originais (.zip exportado da Hauseful)", type=["zip"])
@@ -57,7 +81,7 @@ c1, c2 = st.columns(2)
 economico = c1.checkbox("Modo econômico (fotos menores)", help="≈35% mais barato, mas pode perder trincas finas.")
 simular = c2.checkbox("Simular (sem IA, para teste)")
 
-if st.button("Gerar vistoria", type="primary", disabled=not (pdf and (zp or simular))):
+if st.button("Gerar vistoria", type="primary", disabled=not (pdf and (simular or (zp and not problema)))):
     tmp = tempfile.mkdtemp(prefix="vistoria_")
     caminho_pdf = os.path.join(tmp, "vistoria.pdf")
     with open(caminho_pdf, "wb") as f:
