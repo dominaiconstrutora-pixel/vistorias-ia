@@ -101,7 +101,7 @@ if st.button("Gerar vistoria", type="primary", disabled=not (pdf and (simular or
                                                      lote=not urgente,
                                                      modelo_ia="claude-sonnet-5-5" if ia.startswith("Sonnet") else "claude-opus-5-5")
         except Exception as e:  # mostra o erro na tela em vez de derrubar o app
-            resultado["erro"] = f"{type(e).__name__}: {e}"
+            resultado["erro"] = str(e) if isinstance(e, pipeline.hauseful.PdfInvalido) else f"{type(e).__name__}: {e}"
     t = threading.Thread(target=rodar); t.start()
     with st.status("Gerando… (pode levar alguns minutos)", expanded=True) as status:
         while t.is_alive() or not msgs.empty():

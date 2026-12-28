@@ -35,8 +35,28 @@ def _pos(nome):
     return POSICAO_DOMINAI.get(k, nome.strip())
 
 
+class PdfInvalido(Exception):
+    """PDF que não dá para ler; a mensagem vai direto para a tela."""
+
+
+def _abrir_pdf(caminho_pdf):
+    try:
+        d = pymupdf.open(caminho_pdf)
+        paginas = len(d)
+    except Exception:
+        paginas = 0
+    if not paginas:
+        raise PdfInvalido("O PDF chegou incompleto ou danificado. Baixe-o de novo da Hauseful, confira se ele abre "
+                          "no computador e envie outra vez. Nada foi cobrado.")
+    if not any(p.get_text().strip() for p in d):
+        raise PdfInvalido("Este PDF só tem imagens, sem texto, e o sistema não consegue ler os ambientes. Isso acontece "
+                          "quando ele é salvo com \"Microsoft Print to PDF\". Na Hauseful, gere de novo escolhendo "
+                          "\"Salvar como PDF\" no destino da impressão. Nada foi cobrado.")
+    return d
+
+
 def ler_pdf(caminho_pdf):
-    d = pymupdf.open(caminho_pdf)
+    d = _abrir_pdf(caminho_pdf)
     texto1 = d[0].get_text()
     cab = _cabecalho(texto1, d)
     eventos = []

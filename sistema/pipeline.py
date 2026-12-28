@@ -72,6 +72,9 @@ def gerar_vistoria(pdf, zip_fotos, saida_docx, modelo="Particular", simular=Fals
         raise RuntimeError(f"O modelo Word '{modelo}' não abre neste servidor. Nada foi enviado à IA nem cobrado.")
     progresso("Lendo o PDF da Hauseful…")
     cab, ambientes = hauseful.ler_pdf(pdf)
+    if not ambientes:
+        raise hauseful.PdfInvalido("Nenhum ambiente foi encontrado neste PDF. Confira se é o relatório de vistoria "
+                                   "exportado da Hauseful. Nada foi cobrado.")
     progresso(f"{len(ambientes)} ambientes encontrados. Associando as fotos originais…")
     with tempfile.TemporaryDirectory() as tmp:
         fotos = hauseful.ler_zip(zip_fotos, tmp) if zip_fotos else []
