@@ -6,8 +6,28 @@
 # Regras para a IA seguir ao escrever. Uma por linha, começando com "-".
 # Têm prioridade sobre os exemplos da base. Exemplo:
 # - Escreva "ponto de tomada" e nunca só "tomada".
+# Os termos abaixo são os mais usados nos 127 laudos da base (dezembro/2026). Ajuste se a Dominai preferir outro.
+- Elétrica: "01 ponto de tomada simples", "01 ponto de tomada dupla", "01 ponto de interruptor simples", "duplo" ou "triplo". Nunca "ponto interruptor" nem só "tomada" ou "interruptor".
+- Sem defeito: "sem avarias" (sempre no plural). Não use "em bom estado", "em perfeito estado" nem "sem avarias aparentes".
+- Item testado e sem defeito: "funcionando sem avarias". Teste que falhou: "sem funcionamento".
+- Uso normal: "com desgastes de uso". Limpeza: "com sujidades", nunca "sujeira".
+- Portas: "Porta em madeira", "batente e guarnição".
+- Pintura de parede e teto: "Pintura nova em látex acrílico na cor branca" ou "Pintura antiga em látex acrílico na cor branca", conforme informado; a cor concorda com "cor" ("na cor branca", nunca "na cor branco").
+- Vidro transparente: "vidro liso".
 
 [TROCAS]
 # Trocas automáticas, feitas depois que a IA escreve (palavra inteira, sem diferenciar maiúscula).
 # Formato:  de => para    Exemplo:
 # avarias aparentes => avarias
+sem avaria => sem avarias
+sem avarias aparentes => sem avarias
+ponto interruptor => ponto de interruptor
+pontos interruptor => pontos de interruptor
+pontos interruptores => pontos de interruptor
+ponto tomada => ponto de tomada
+pontos tomada => pontos de tomada
+batente e guarnições => batente e guarnição
+desgaste de uso => desgastes de uso
+sujeira => sujidades
+sujeiras => sujidades
+na cor branco => na cor branca

@@ -8,6 +8,9 @@ O QUE O SISTEMA FAZ
   3. Envia ao Claude as fotos de cada ambiente, junto com exemplos reais da base da Dominai
      (vistorias.jsonl), e recebe o texto de cada posição no padrão Dominai.
   4. Monta o Word no modelo da administradora (pasta ..\modelos) e lista os pontos [CONFERIR].
+  5. Faz a conferência automática (sem IA e sem custo) e avisa: anotação do vistoriador não usada,
+     equipamento repetido no ambiente e contradição com os aspectos gerais. São avisos para o revisor;
+     o texto do laudo não é alterado.
   O resultado é um RASCUNHO: o vistoriador revisa antes de enviar.
 
 ARQUIVOS
@@ -15,6 +18,8 @@ ARQUIVOS
   pipeline.py         o fluxo completo; também roda pela linha de comando
   hauseful.py         leitura do PDF/.zip da Hauseful e associação das fotos
   descrever.py        instruções de redação e chamada ao Claude (modelo claude-opus-5-5)
+  conferencia.py      conferência automática do texto (regras, sem IA)
+  REGRAS DA DOMINAI.txt  vocabulário oficial: regras para a IA e trocas automáticas de termos
   gerar_word.py       preenche o modelo Word da administradora
   secrets.exemplo.toml  modelo do arquivo da chave da API
   .streamlit\secrets.toml  chave da API (NÃO compartilhar)

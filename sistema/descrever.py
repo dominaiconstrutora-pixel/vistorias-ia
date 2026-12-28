@@ -18,7 +18,7 @@ Você recebe as fotos de UM ambiente, já separadas por posição (Paredes, Piso
 Escreva o texto de cada posição exatamente no estilo da Dominai, como nos exemplos reais que vierem na mensagem.
 
 Regras de redação:
-- Fórmula: elemento + material + cor/acabamento + estado. Ex.: "Porta em madeira lisa com pintura esmaltada na cor branca, sem avarias; batente e guarnições no mesmo acabamento, sem avarias; fechadura cromada com maçaneta tipo alavanca, funcionando."
+- Fórmula: elemento + material + cor/acabamento + estado. Ex.: "Porta em madeira lisa com pintura esmaltada na cor branca, sem avarias; batente e guarnição no mesmo acabamento, sem avarias; fechadura cromada com maçaneta tipo alavanca, funcionando."
 - Quantidades com dois dígitos: "01 ponto de tomada simples", "02 ralos".
 - Estados usados pela Dominai: "sem avarias", "funcionando", "com desgastes de uso", "com manchas", "com sujidades", "com riscos", "com lascas", "trincado(a)", "com fissura", "com falhas de rejunte", "com oxidação", "solto(a)", "ausente". Seja objetivo; não use adjetivos vagos.
 - Paredes: pintura (tipo, cor, estado), revestimentos, espelhos elétricos em geral. Piso: piso, rodapé, soleira, ralos. Parede X: o que está naquela parede (esquadrias, portas, pontos elétricos, louças, metais, armários). Teto: laje/forro, pintura, iluminação.
@@ -33,6 +33,8 @@ Como ler as fotos:
 - Cada item fica em UMA posição só: o que está numa parede específica (porta, janela, tomada, louça) vai na parede dele, nunca em "Paredes".
 - "funcionando" só quando o teste aparece na foto; sem teste visível, escreva só o estado (ex.: "sem avarias"), sem marcar conferência.
 - Material padrão da Dominai pode ser assumido sem conferir: pintura em látex acrílico, espelhos em termoplástico, teto em laje (salvo forro evidente).
+- Pintura nova ou antiga: siga o que foi informado para o imóvel ("não nova" = "pintura antiga"). Sem informação, escreva só "pintura", sem idade; nunca deduza a idade pela aparência. Se a foto contradiz claramente o informado, use [CONFERIR].
+- Anotações do vistoriador são fatos medidos no local: use todas no texto, inclusive as quantidades.
 - [CONFERIR: motivo] só para dúvida que muda o laudo (avaria que não dá para confirmar, item que parece faltar). No máximo 4 por ambiente. Escreva-o no ponto exato do texto e repita em "observacoes_revisor" com posição e número da foto. Sujidade, desgaste comum ou teste não fotografado não são motivo de conferência.
 - Não cite números de foto no texto final, só dentro de [CONFERIR].
 
@@ -63,7 +65,10 @@ def ler_regras(caminho=ARQ_REGRAS):
 
 def aplicar_trocas(texto, trocas):
     for de, para in trocas:
-        texto = re.sub(r"(?<!\w)" + re.escape(de) + r"(?!\w)", para, texto, flags=re.IGNORECASE)
+        # mantém a maiúscula de início de frase
+        texto = re.sub(r"(?<!\w)" + re.escape(de) + r"(?!\w)",
+                       lambda m: para[:1].upper() + para[1:] if m.group(0)[:1].isupper() else para,
+                       texto, flags=re.IGNORECASE)
     return re.sub(r"  +", " ", texto).strip()
 
 
@@ -84,23 +89,73 @@ def _sem_acento(s):
     return "".join(c for c in unicodedata.normalize("NFD", s.lower()) if unicodedata.category(c) != "Mn")
 
 
+# nomes diferentes para o mesmo tipo de ambiente (sem acento); vale o primeiro grupo que casar
+GRUPOS = [
+    ("banheiro", r"banheiro|banho|lavabo|wc"),
+    ("sacada", r"sacada|varanda|varnada"),
+    ("closet", r"closet"),
+    ("hall", r"hall|corredor|circulacao"),
+    ("cozinha", r"cozinha|copa"),
+    ("area de servico", r"area de servico|lavanderia"),
+    ("area de lazer", r"area (de )?(lazer|gourmet|churrasqueira|piscina)|churrasqueira"),
+    ("dormitorio", r"dormitorio|suite|quarto"),
+    ("deposito", r"deposito|despensa"),
+    ("garagem", r"garagem|estacionamento"),
+    ("sala", r"sala|living"),
+]
+
+
+def _nome_limpo(nome):
+    """'Dormitório 02' -> 'dormitorio'"""
+    return re.sub(r"[\s\d]+", " ", _sem_acento(nome)).strip()
+
+
+def _grupo(nome):
+    limpo = _nome_limpo(nome)
+    return next((g for g, rx in GRUPOS if re.match(rf"(?:{rx})\b", limpo)), limpo)
+
+
 _BASE = None
-def exemplos(tipo_ambiente, n=2):
-    """textos reais da base para o mesmo tipo de ambiente (os mais completos)"""
+def exemplos(tipo_ambiente, n=2, nome=""):
+    """textos reais da base para o mesmo tipo de ambiente, de tamanho típico (nem curtos nem os mais longos)
+
+    Prefere ambientes com o mesmo nome; se houver poucos, usa todos do mesmo grupo. Traz no máximo
+    um por laudo e já aplica as trocas de vocabulário, para a IA não copiar o termo antigo.
+    """
     global _BASE
     if _BASE is None:
         _BASE = []
         if os.path.exists(BASE):
-            for l in open(BASE, encoding="utf-8"):
+            for i, l in enumerate(open(BASE, encoding="utf-8")):
                 v = json.loads(l)
                 for a in v["ambientes"]:
-                    _BASE.append((_sem_acento(a.get("ambiente_base") or a["ambiente"]), a))
-    chave = _sem_acento(tipo_ambiente).split()[0][:6]
-    cand = [a for base, a in _BASE if base.startswith(chave)]
-    cand.sort(key=lambda a: -sum(len(p["texto"]) for p in a["posicoes"]))
+                    _BASE.append((i, _sem_acento(a.get("ambiente_base") or a["ambiente"]), a))
+    def tamanho(a):
+        return sum(len(p["texto"]) for p in a["posicoes"])
+    grupo = _grupo(tipo_ambiente)
+    cand = [(i, a) for i, base, a in _BASE if _grupo(base) == grupo and tamanho(a)]
+    for alvo in (nome, tipo_ambiente):
+        iguais = [(i, a) for i, a in cand if _nome_limpo(a.get("ambiente_base") or a["ambiente"]) == _nome_limpo(alvo)]
+        if len(iguais) >= 10:
+            cand = iguais
+            break
+    completos = [(i, a) for i, a in cand if len(a["posicoes"]) >= 5]
+    cand = completos if len(completos) >= n else cand
+    if not cand:
+        return ""
+    # alvo: um pouco acima do laudo mediano (percentil 65)
+    alvo = sorted(tamanho(a) for _, a in cand)[int((len(cand) - 1) * 0.65)]
+    cand.sort(key=lambda x: abs(tamanho(x[1]) - alvo))
+    escolhidos, laudos = [], set()
+    for i, a in cand:
+        if i not in laudos:
+            escolhidos.append(a); laudos.add(i)
+        if len(escolhidos) == n:
+            break
+    _, trocas = ler_regras()
     blocos = []
-    for a in cand[:n]:
-        linhas = [f"{a['ambiente']}:"] + [f"  {p['posicao'].capitalize()}: {p['texto']}" for p in a["posicoes"]]
+    for a in escolhidos:
+        linhas = [f"{a['ambiente']}:"] + [f"  {p['posicao'].capitalize()}: {aplicar_trocas(p['texto'], trocas)}" for p in a["posicoes"]]
         blocos.append("\n".join(linhas))
     return "\n\n".join(blocos)
 
@@ -161,7 +216,7 @@ def _conteudos(amb, tipo_vistoria, lado_max, contexto):
                      + (f" Nesta parte você recebe só: {', '.join(dict.fromkeys(p for p, _, _ in grupo))}; as outras são descritas em outra parte, não as comente.\n" if len(grupos) > 1 else "\n")
                      + (("Anotações do vistoriador no app:\n" + "\n".join(amb["notas"]) + "\n") if amb["notas"] else "")
                      + "\nExemplos reais da Dominai para este tipo de ambiente (siga o estilo, não copie o conteúdo):\n"
-                     + (exemplos(amb["tipo"]) or "(sem exemplos)")}]
+                     + (exemplos(amb["tipo"], nome=amb["nome"]) or "(sem exemplos)")}]
         for k, f in enumerate(geral, 1):
             conteudo += [{"type": "text", "text": f"Geral — foto {k}"},
                          {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": _img_b64(f, lado_max)}}]

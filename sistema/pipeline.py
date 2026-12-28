@@ -13,7 +13,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, AQUI)
-import hauseful, descrever, gerar_word
+import conferencia, hauseful, descrever, gerar_word
 
 PASTA_MODELOS = os.path.join(AQUI, "..", "modelos")
 MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto",
@@ -84,7 +84,8 @@ def gerar_vistoria(pdf, zip_fotos, saida_docx, modelo="Particular", simular=Fals
         fator = 0.5 if (lote and not simular) else 1.0
         progresso(f"Estimativa: ~{tokens_img/1e6:.2f} milhão de tokens de imagem ≈ US$ {tokens_img/1e6*PRECO_ENTRADA*fator:.2f} só de entrada"
                   + (" (modo lote, 50% de desconto)." if fator < 1 else "."))
-        ctx = "; ".join(cab.get("pintura", []))
+        # pintura informada na Hauseful (início do relatório e aspectos gerais), para a IA não deduzir pela foto
+        ctx = "; ".join(cab.get("pintura", []) + [l for l in cab.get("aspectos_gerais", []) if "pintura" in l.lower()])
         tipo = cab.get("tipo_vistoria", "Entrada")
 
         if simular:
@@ -111,15 +112,19 @@ def gerar_vistoria(pdf, zip_fotos, saida_docx, modelo="Particular", simular=Fals
         conferir += [f"{a['nome']}: {o}" for o in obs]
         uso["entrada"] += u["entrada"]; uso["saida"] += u["saida"]
 
+    # conferência por código, sem IA e sem custo (na simulação não há texto para conferir)
+    alertas = [] if simular else conferencia.conferir(cab, [
+        {"nome": a["nome"], "notas": a["notas"], "posicoes": d["posicoes"]} for a, d in zip(ambientes, amb_desc)])
+
     dados = montar_dados(cab, amb_desc)
     progresso(f"Gerando o Word no modelo {modelo}…")
     gerar_word.gerar(caminho_modelo, dados, saida_docx)
     with open(os.path.splitext(saida_docx)[0] + ".json", "w", encoding="utf-8") as f:
         custo = (uso["entrada"] / 1e6 * PRECO_ENTRADA + uso["saida"] / 1e6 * PRECO_SAIDA) * fator
-        json.dump({"dados": dados, "conferir": conferir, "uso_tokens": uso, "modo": "lote" if fator < 1 else "imediato", "modelo_ia": modelo_ia,
+        json.dump({"dados": dados, "conferir": conferir, "conferencia_automatica": alertas, "uso_tokens": uso, "modo": "lote" if fator < 1 else "imediato", "modelo_ia": modelo_ia,
                    "custo_usd": round(custo, 2)}, f, ensure_ascii=False, indent=1)
     progresso(f"Pronto: {saida_docx}")
-    return {"saida": saida_docx, "conferir": conferir, "uso": uso, "custo_usd": round(custo, 2),
+    return {"saida": saida_docx, "conferir": conferir, "conferencia_automatica": alertas, "uso": uso, "custo_usd": round(custo, 2),
             "codigo": cab.get("codigo", ""), "ambientes": len(ambientes)}
 
 

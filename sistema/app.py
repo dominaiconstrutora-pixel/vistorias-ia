@@ -138,3 +138,8 @@ if r:
         st.subheader("Pontos para o revisor conferir")
         for c in r["conferir"]:
             st.markdown(f"- {c}")
+    if r.get("conferencia_automatica"):
+        st.subheader("Conferência automática")
+        st.caption("Avisos feitos por regras, sem IA. Podem ser falsos: confira na foto antes de mudar o laudo.")
+        for c in r["conferencia_automatica"]:
+            st.markdown(f"- {c}")

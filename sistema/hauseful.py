@@ -153,12 +153,19 @@ def _cabecalho(t, d):
 
 
 def _aspectos(d):
-    for p in reversed(list(d)):
-        t = p.get_text()
-        if "Aspectos Gerais:" in t:
-            bloco = t.split("Aspectos Gerais:", 1)[1].split("Pessoas", 1)[0]
-            return [l.strip() for l in bloco.splitlines() if l.strip() and not re.match(r"^\d", l.strip())]
-    return []
+    """linhas de "Aspectos Gerais", inclusive quando a lista continua na página seguinte"""
+    paginas = [p.get_text() for p in d]
+    inicio = next((i for i in range(len(paginas) - 1, -1, -1) if "Aspectos Gerais:" in paginas[i]), None)
+    if inicio is None:
+        return []
+    texto = "\n".join(paginas[inicio:]).split("Aspectos Gerais:", 1)[1]
+    linhas = []
+    for l in (x.strip() for x in texto.splitlines()):
+        if re.match(r"^(Notas Importantes|Pessoas|Assinaturas)\b", l, re.I):
+            break
+        if l and not re.match(r"^\d", l):   # ignora número de página (86/87)
+            linhas.append(l)
+    return linhas
 
 
 def ler_zip(caminho_zip, pasta_destino):
