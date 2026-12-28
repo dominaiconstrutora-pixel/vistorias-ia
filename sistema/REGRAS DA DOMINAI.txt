@@ -10,9 +10,9 @@
 - Elétrica: "01 ponto de tomada simples", "01 ponto de tomada dupla", "01 ponto de interruptor simples", "duplo" ou "triplo". Nunca "ponto interruptor" nem só "tomada" ou "interruptor".
 - Sem defeito: "sem avarias" (sempre no plural). Não use "em bom estado", "em perfeito estado" nem "sem avarias aparentes".
 - Item testado e sem defeito: "funcionando sem avarias". Teste que falhou: "sem funcionamento".
-- Uso normal: "com desgastes de uso". Limpeza: "com sujidades", nunca "sujeira".
+- Uso normal: "com desgastes de uso". Limpeza: "com sujidade" (no singular), nunca "sujeira".
 - Portas: "Porta em madeira", "batente e guarnição".
-- Pintura de parede e teto: "Pintura nova em látex acrílico na cor branca" ou "Pintura antiga em látex acrílico na cor branca", conforme informado; a cor concorda com "cor" ("na cor branca", nunca "na cor branco").
+- Pintura de parede e teto: "Pintura nova em látex acrílico na cor branca" ou "Pintura antiga em látex acrílico na cor branca", conforme informado; a cor concorda com "cor" ("na cor branca", nunca "na cor branco"). Exceção: "na cor branco gelo".
 - Vidro transparente: "vidro liso".
 
 [TROCAS]
@@ -28,6 +28,9 @@ ponto tomada => ponto de tomada
 pontos tomada => pontos de tomada
 batente e guarnições => batente e guarnição
 desgaste de uso => desgastes de uso
-sujeira => sujidades
-sujeiras => sujidades
+sujeira => sujidade
+sujeiras => sujidade
+sujidades => sujidade
 na cor branco => na cor branca
+# a linha abaixo precisa vir depois da anterior: preserva o "branco gelo"
+na cor branca gelo => na cor branco gelo
